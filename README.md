@@ -110,6 +110,23 @@ Endpoint GET mengambil data dari tabel MySQL dan menggunakan format respons JSON
 
 Field timestamp (`created_at` dan `updated_at`) tidak disertakan. Detail proyek dicari berdasarkan slug; slug yang tidak ditemukan mengembalikan HTTP 404. Panel **API Status** di halaman utama menyediakan tautan ke endpoint publik. Untuk CORS, origin wildcard hanya aktif pada environment lokal; atur `CORS_ALLOWED_ORIGINS` dengan origin frontend yang spesifik di environment lain.
 
+## Latihan 5B - POST pesan kontak
+
+`POST /api/portfolio/messages` memakai `StoreMessageRequest` untuk validasi dan mengembalikan JSON berbahasa Indonesia dengan HTTP 422 jika data tidak valid. Maksimal lima request per menit per IP. Data yang lolos validasi disanitasi sebelum disimpan; response sukses menggunakan HTTP 201. Field `is_read` tidak dapat diisi dari request publik.
+
+Field wajib: `sender_name` (3-100 karakter), `sender_email` (email RFC dan DNS, maksimal 255 karakter), `subject` (3-150 karakter), dan `body` (10-2000 karakter). Contoh:
+
+```json
+{
+  "sender_name": "Budi Santoso",
+  "sender_email": "budi.santoso@perusahaan.com",
+  "subject": "Tawaran Wawancara Kerja Web Developer",
+  "body": "Halo, kami telah mereview website portofolio Anda..."
+}
+```
+
+Jalankan `php artisan route:list --path=api/portfolio/messages` untuk memeriksa route POST dan uji endpoint dengan header `Accept: application/json`.
+
 ## Struktur penting
 
 | Folder / file | Keterangan |
@@ -127,7 +144,7 @@ Field timestamp (`created_at` dan `updated_at`) tidak disertakan. Detail proyek 
 - **Nama:** Perdi
 - **NPM:** 24312212
 - **Kelas:** Informatika Angkatan 2024
-- **Branch:** `Lat-4a_SetupLaravel`
+- **Branch:** `Lat-5b_RestAPI_POST`
 - **Repository:** [perdi24312212-web/portolio](https://github.com/perdi24312212-web/portolio)
 
 Jangan unggah file `.env` atau kredensial database ke repository. Gunakan `.env.example` hanya sebagai template tanpa password atau rahasia.

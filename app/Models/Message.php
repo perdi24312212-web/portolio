@@ -15,5 +15,8 @@ class Message extends Model
         'subject',
         'body',
     ];
-}
 
+    protected $casts = [
+        'is_read' => 'boolean',
+    ];
+}

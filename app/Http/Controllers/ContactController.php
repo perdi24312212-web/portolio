@@ -7,33 +7,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Http\JsonResponse;
 
 class ContactController extends Controller
 {
-    public function sendApi(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'nama_pengirim' => ['required', 'string', 'max:100'],
-            'email_pengirim' => ['required', 'email', 'max:150'],
-            'subjek' => ['nullable', 'string', 'max:150'],
-            'isi_pesan' => ['required', 'string', 'min:10', 'max:3000'],
-        ]);
-
-        Message::create([
-            'sender_name' => $data['nama_pengirim'],
-            'sender_email' => $data['email_pengirim'],
-            'subject' => $data['subjek'] ?: 'Pesan baru',
-            'body' => $data['isi_pesan'],
-        ]);
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Pesan berhasil dikirim.',
-            'data' => null,
-        ], 201);
-    }
-
     public function send(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -45,7 +21,7 @@ class ContactController extends Controller
         ]);
 
         $body = "Dari: {$data['name']} <{$data['email']}>\n"
-            ."Subjek: ".($data['subject'] ?? '-')."\n\n"
+            .'Subjek: '.($data['subject'] ?? '-')."\n\n"
             .$data['message'];
 
         try {

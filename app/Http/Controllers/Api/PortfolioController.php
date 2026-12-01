@@ -3,14 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreMessageRequest;
 use App\Models\Certificate;
 use App\Models\Experience;
+use App\Models\Message;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Models\Skill;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class PortfolioController extends Controller
 {
@@ -195,6 +197,32 @@ class PortfolioController extends Controller
             'total' => count($payload),
             'items' => $payload,
         ]);
+    }
+
+    public function storeMessage(StoreMessageRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $cleanData = [
+            'sender_name' => strip_tags($validated['sender_name']),
+            'sender_email' => filter_var($validated['sender_email'], FILTER_SANITIZE_EMAIL),
+            'subject' => strip_tags($validated['subject']),
+            'body' => strip_tags($validated['body']),
+        ];
+
+        $message = Message::create($cleanData);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Pesan Anda berhasil dikirim! Terima kasih telah menghubungi saya.',
+            'data' => [
+                'id' => $message->id,
+                'sender_name' => $message->sender_name,
+                'sender_email' => $message->sender_email,
+                'subject' => $message->subject,
+                'body' => $message->body,
+                'created_at' => $message->created_at->isoFormat('D MMMM Y, HH:mm'),
+            ],
+        ], 201);
     }
 
     public function skillsForFrontend(): JsonResponse

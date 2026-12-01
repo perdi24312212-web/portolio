@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 // use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\PortfolioSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -25,7 +26,7 @@ class ExampleTest extends TestCase
         $response = $this->get('/portfolio');
 
         $response->assertOk()
-            ->assertSee('href="' . route('cv.download', [], false) . '"', false)
+            ->assertSee('href="'.route('cv.download', [], false).'"', false)
             ->assertSee('data-cv-download', false)
             ->assertSee('download="Perdi-CV.pdf"', false);
     }
@@ -131,7 +132,7 @@ class ExampleTest extends TestCase
         $this->preparePortfolioDatabase(true);
 
         foreach (['skills', 'experiences', 'certificates'] as $endpoint) {
-            $this->getJson('/api/portfolio/' . $endpoint)
+            $this->getJson('/api/portfolio/'.$endpoint)
                 ->assertOk()
                 ->assertJsonPath('status', 'success')
                 ->assertJsonStructure([
@@ -155,7 +156,7 @@ class ExampleTest extends TestCase
         Artisan::call('migrate', ['--force' => true]);
 
         if ($seed) {
-            $this->seed(\Database\Seeders\PortfolioSeeder::class);
+            $this->seed(PortfolioSeeder::class);
         }
     }
 
@@ -174,14 +175,77 @@ class ExampleTest extends TestCase
             ->assertJsonStructure(['data']);
     }
 
-    public function test_latihan_6_message_api_returns_validation_errors_as_json(): void
+    public function test_message_api_returns_indonesian_validation_errors(): void
     {
-        $this->postJson('/api/portfolio/messages', [])
+        $this->preparePortfolioDatabase();
+
+        $this->postJson('/api/portfolio/messages', [
+            'sender_name' => 'Al',
+            'sender_email' => 'bukan-alamat-email',
+            'subject' => '',
+            'body' => 'pendek',
+        ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'nama_pengirim',
-                'email_pengirim',
-                'isi_pesan',
+            ->assertJsonPath('status', 'error')
+            ->assertJsonPath('message', 'Validasi data gagal. Silakan periksa kembali form isian Anda.')
+            ->assertJsonPath('errors.sender_name.0', 'Nama pengirim minimal terdiri dari 3 karakter.')
+            ->assertJsonPath('errors.sender_email.0', 'Format alamat email tidak valid.')
+            ->assertJsonPath('errors.subject.0', 'Subjek pesan wajib diisi.')
+            ->assertJsonPath('errors.body.0', 'Isi pesan terlalu pendek, minimal 10 karakter agar maksud pesan jelas.')
+            ->assertJsonStructure([
+                'status',
+                'message',
+                'errors' => ['sender_name', 'sender_email', 'subject', 'body'],
             ]);
+    }
+
+    public function test_message_api_sanitizes_and_stores_only_validated_fields(): void
+    {
+        $this->preparePortfolioDatabase();
+
+        $response = $this->postJson('/api/portfolio/messages', [
+            'sender_name' => '<b>Budi Santoso</b>',
+            'sender_email' => 'budi.santoso@gmail.com',
+            'subject' => '<script>alert(1)</script>Tawaran Wawancara',
+            'body' => '<b>Halo, kami telah mereview website portofolio Anda.</b>',
+            'is_read' => true,
+            'role' => 'admin',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('message', 'Pesan Anda berhasil dikirim! Terima kasih telah menghubungi saya.')
+            ->assertJsonPath('data.sender_name', 'Budi Santoso')
+            ->assertJsonPath('data.subject', 'alert(1)Tawaran Wawancara')
+            ->assertJsonPath('data.body', 'Halo, kami telah mereview website portofolio Anda.')
+            ->assertJsonStructure([
+                'status',
+                'message',
+                'data' => ['id', 'sender_name', 'sender_email', 'subject', 'body', 'created_at'],
+            ]);
+
+        self::assertMatchesRegularExpression(
+            '/^\d{1,2} \p{L}+ \d{4}, \d{2}:\d{2}$/u',
+            $response->json('data.created_at')
+        );
+        self::assertDatabaseHas('messages', [
+            'sender_name' => 'Budi Santoso',
+            'sender_email' => 'budi.santoso@gmail.com',
+            'subject' => 'alert(1)Tawaran Wawancara',
+            'body' => 'Halo, kami telah mereview website portofolio Anda.',
+            'is_read' => false,
+        ]);
+        self::assertDatabaseCount('messages', 1);
+    }
+
+    public function test_message_api_throttles_requests_after_five_per_minute(): void
+    {
+        $this->preparePortfolioDatabase();
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/portfolio/messages', [])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/portfolio/messages', [])->assertTooManyRequests();
     }
 }
