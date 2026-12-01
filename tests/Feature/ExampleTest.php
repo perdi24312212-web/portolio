@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 // use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\PortfolioSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -25,7 +26,7 @@ class ExampleTest extends TestCase
         $response = $this->get('/portfolio');
 
         $response->assertOk()
-            ->assertSee('href="' . route('cv.download', [], false) . '"', false)
+            ->assertSee('href="'.route('cv.download', [], false).'"', false)
             ->assertSee('data-cv-download', false)
             ->assertSee('download="Perdi-CV.pdf"', false);
     }
@@ -126,12 +127,38 @@ class ExampleTest extends TestCase
             ->assertJsonPath('status', 'error');
     }
 
+    public function test_portfolio_seeder_is_repeatable_and_project_skill_rows_cascade_on_delete(): void
+    {
+        $this->preparePortfolioDatabase(true);
+        $this->seed(PortfolioSeeder::class);
+
+        self::assertDatabaseCount('profiles', 1);
+        self::assertDatabaseCount('skills', 7);
+        self::assertDatabaseCount('projects', 3);
+        self::assertDatabaseCount('project_skill', 7);
+        self::assertDatabaseCount('experiences', 2);
+        self::assertDatabaseCount('certificates', 2);
+
+        $projectId = DB::table('projects')->value('id');
+        DB::table('projects')->where('id', $projectId)->delete();
+        self::assertDatabaseMissing('project_skill', ['project_id' => $projectId]);
+
+        $this->seed(PortfolioSeeder::class);
+
+        self::assertDatabaseCount('profiles', 1);
+        self::assertDatabaseCount('skills', 7);
+        self::assertDatabaseCount('projects', 3);
+        self::assertDatabaseCount('project_skill', 7);
+        self::assertDatabaseCount('experiences', 2);
+        self::assertDatabaseCount('certificates', 2);
+    }
+
     public function test_remaining_portfolio_get_endpoints_return_the_standard_envelope(): void
     {
         $this->preparePortfolioDatabase(true);
 
         foreach (['skills', 'experiences', 'certificates'] as $endpoint) {
-            $this->getJson('/api/portfolio/' . $endpoint)
+            $this->getJson('/api/portfolio/'.$endpoint)
                 ->assertOk()
                 ->assertJsonPath('status', 'success')
                 ->assertJsonStructure([
@@ -155,7 +182,7 @@ class ExampleTest extends TestCase
         Artisan::call('migrate', ['--force' => true]);
 
         if ($seed) {
-            $this->seed(\Database\Seeders\PortfolioSeeder::class);
+            $this->seed(PortfolioSeeder::class);
         }
     }
 

@@ -132,6 +132,94 @@ Field timestamp (`created_at` dan `updated_at`) tidak disertakan. Detail proyek 
 
 Jangan unggah file `.env` atau kredensial database ke repository. Gunakan `.env.example` hanya sebagai template tanpa password atau rahasia.
 
+## Latihan 4B - Database, model, dan seeder
+
+ERD portofolio terdiri dari tujuh tabel berikut. `profiles`, `experiences`, `certificates`, dan `messages` berdiri sendiri; hubungan many-to-many proyek dan skill menggunakan tabel pivot.
+
+```mermaid
+erDiagram
+    PROJECTS ||--o{ PROJECT_SKILL : includes
+    SKILLS ||--o{ PROJECT_SKILL : assigned_to
+    PROFILES {
+        string full_name
+        string headline
+        text bio
+        string photo_url
+        string cv_url
+        string email
+        string phone
+        string location
+        string github_url
+        string linkedin_url
+        string instagram_url
+    }
+    SKILLS {
+        string name
+        enum category
+        enum level
+        string icon
+    }
+    PROJECTS {
+        string title
+        string slug UK
+        string summary
+        text description
+        string thumbnail_url
+        string demo_url
+        string github_url
+        boolean is_featured
+    }
+    PROJECT_SKILL {
+        foreignId project_id FK
+        foreignId skill_id FK
+    }
+    EXPERIENCES {
+        string title
+        string organization
+        enum type
+        date start_date
+        date end_date
+        boolean is_current
+        text description
+    }
+    CERTIFICATES {
+        string title
+        string issuer
+        date issued_date
+        string credential_url
+        text description
+    }
+    MESSAGES {
+        string sender_name
+        string sender_email
+        string subject
+        text body
+        boolean is_read
+    }
+```
+
+Kategori skill (`Frontend`, `Backend`, `Database`, `Tools`), tingkat skill (`Beginner`, `Intermediate`, `Advanced`), dan jenis pengalaman (`Pendidikan`, `Organisasi`, `Magang`, `Kerja`) dibatasi enum. `projects.slug` unik; kedua foreign key pada `project_skill` memakai cascade delete dan pasangan project/skill unik.
+
+Relasi Eloquent tersedia pada `Project::skills()` dan `Skill::projects()`. `Message` menggunakan `$fillable` terbatas pada nama, email, subjek, dan isi pesan agar field status baca tidak dapat diisi dari input publik. Model data portofolio lainnya memakai `$guarded = ['id']`.
+
+Seeder `PortfolioSeeder` memasukkan satu profil, tujuh skill, tiga proyek beserta relasi skill, dua pengalaman, dan dua sertifikat. Seeder menggunakan `updateOrCreate()` dan `sync()`, sehingga dapat dijalankan kembali tanpa menggandakan record atau pivot.
+
+```bash
+php artisan migrate:fresh --seed
+php artisan migrate:status
+php artisan tinker
+```
+
+Contoh pemeriksaan relasi di Tinker:
+
+```php
+$project = App\Models\Project::with('skills')->first();
+$project->skills->pluck('name');
+App\Models\Skill::first()->projects->pluck('title');
+```
+
+Untuk bukti tugas, ambil screenshot struktur/isi tabel dari phpMyAdmin atau TablePlus dan hasil pemeriksaan relasi dari Tinker setelah menjalankan database lokal. Screenshot database dan Tinker Latihan 4B belum disertakan dalam repository.
+
 ## Latihan 6 - Integrasi Fetch API
 
 Halaman latihan tersedia di `/` dan memuat keahlian, proyek, sertifikat, profil GitHub, pencarian proyek dengan debounce, serta formulir kontak secara dinamis menggunakan Vanilla JavaScript `fetch()` dan `async/await`.
