@@ -38,6 +38,17 @@ document.addEventListener('DOMContentLoaded', () => {
         menu.querySelectorAll('a').forEach((link) => {
             link.addEventListener('click', closeMenu);
         });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                closeMenu();
+                menuButton.focus();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 768) closeMenu();
+        });
     }
 
     if ('IntersectionObserver' in window) {
@@ -102,6 +113,37 @@ document.addEventListener('DOMContentLoaded', () => {
             window.setTimeout(() => toast.remove(), 350);
         }, 3200);
     };
+
+    const cvDownloadLink = document.querySelector('[data-cv-download]');
+    if (cvDownloadLink) {
+        cvDownloadLink.addEventListener('click', async (event) => {
+            event.preventDefault();
+
+            try {
+                const response = await fetch(cvDownloadLink.href);
+                if (!response.ok) {
+                    throw new Error(`CV download returned ${response.status}.`);
+                }
+
+                const file = await response.blob();
+                if (file.size === 0) {
+                    throw new Error('CV download returned an empty file.');
+                }
+
+                const objectUrl = URL.createObjectURL(file);
+                const downloadLink = document.createElement('a');
+                downloadLink.href = objectUrl;
+                downloadLink.download = 'Perdi-CV.pdf';
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                downloadLink.remove();
+                window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+            } catch (error) {
+                console.error('CV download failed.', error);
+                showToast('CV tidak dapat diunduh. Silakan coba lagi.');
+            }
+        });
+    }
 
     document.querySelectorAll('[data-copy]').forEach((button) => {
         button.addEventListener('click', async (event) => {

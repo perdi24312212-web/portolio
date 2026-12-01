@@ -2,13 +2,38 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Message;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Http\JsonResponse;
 
 class ContactController extends Controller
 {
+    public function sendApi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nama_pengirim' => ['required', 'string', 'max:100'],
+            'email_pengirim' => ['required', 'email', 'max:150'],
+            'subjek' => ['nullable', 'string', 'max:150'],
+            'isi_pesan' => ['required', 'string', 'min:10', 'max:3000'],
+        ]);
+
+        Message::create([
+            'sender_name' => $data['nama_pengirim'],
+            'sender_email' => $data['email_pengirim'],
+            'subject' => $data['subjek'] ?: 'Pesan baru',
+            'body' => $data['isi_pesan'],
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Pesan berhasil dikirim.',
+            'data' => null,
+        ], 201);
+    }
+
     public function send(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -24,17 +49,44 @@ class ContactController extends Controller
             .$data['message'];
 
         try {
+            Message::create([
+                'sender_name' => $data['name'],
+                'sender_email' => $data['email'],
+                'subject' => $data['subject'] ?: 'Pesan baru',
+                'body' => $data['message'],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Pesan kontak gagal disimpan.', [
+                'email' => $data['email'],
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect()->to(route('home').'#contact')
+                ->withInput()
+                ->with('error', 'Pesan belum dapat disimpan. Silakan coba lagi atau hubungi saya melalui WhatsApp.');
+        }
+
+        $mailDelivered = true;
+
+        try {
             Mail::raw($body, function ($mail) use ($data) {
                 $mail->to(config('portfolio.email'))
                     ->replyTo($data['email'], $data['name'])
                     ->subject('[Portofolio] '.($data['subject'] ?: 'Pesan baru'));
             });
         } catch (\Throwable $e) {
-            // Jika SMTP belum diatur, pesan tetap tersimpan di storage/logs/laravel.log
-            Log::warning('Pesan kontak (mail gagal): '.$body);
+            $mailDelivered = false;
+            Log::warning('Pesan kontak tersimpan, tetapi email gagal dikirim.', [
+                'email' => $data['email'],
+                'error' => $e->getMessage(),
+            ]);
         }
 
+        $status = $mailDelivered
+            ? 'Terima kasih! Pesan Anda sudah terkirim dan tersimpan.'
+            : 'Pesan Anda sudah tersimpan. Email pemberitahuan belum dapat dikirim.';
+
         return redirect()->to(route('home').'#contact')
-            ->with('status', 'Terima kasih! Pesan Anda sudah terkirim, saya akan segera membalas.');
+            ->with('status', $status);
     }
 }

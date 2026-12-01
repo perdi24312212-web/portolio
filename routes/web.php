@@ -35,3 +35,6 @@ Route::get('/download-cv', function () {
 Route::post('/contact', [ContactController::class, 'send'])
     ->middleware('throttle:5,1')
     ->name('contact.send');
+
+Route::get('/admin/login', fn () => view('admin.login'))->name('admin.login');
+Route::get('/admin/dashboard', fn () => view('admin.dashboard'))->name('admin.dashboard');

@@ -95,6 +95,21 @@ Endpoint API portofolio tersedia di:
 | `GET` | `/api/portfolio/experiences` |
 | `GET` | `/api/portfolio/certificates` |
 
+Endpoint GET mengambil data dari tabel MySQL dan menggunakan format respons JSON yang konsisten:
+
+```json
+{
+  "status": "success",
+  "message": "Skills retrieved successfully.",
+  "data": {
+    "total": 0,
+    "items": []
+  }
+}
+```
+
+Field timestamp (`created_at` dan `updated_at`) tidak disertakan. Detail proyek dicari berdasarkan slug; slug yang tidak ditemukan mengembalikan HTTP 404. Panel **API Status** di halaman utama menyediakan tautan ke endpoint publik. Untuk CORS, origin wildcard hanya aktif pada environment lokal; atur `CORS_ALLOWED_ORIGINS` dengan origin frontend yang spesifik di environment lain.
+
 ## Struktur penting
 
 | Folder / file | Keterangan |
@@ -116,3 +131,65 @@ Endpoint API portofolio tersedia di:
 - **Repository:** [perdi24312212-web/portolio](https://github.com/perdi24312212-web/portolio)
 
 Jangan unggah file `.env` atau kredensial database ke repository. Gunakan `.env.example` hanya sebagai template tanpa password atau rahasia.
+
+## Latihan 6 - Integrasi Fetch API
+
+Halaman latihan tersedia di `/` dan memuat keahlian, proyek, sertifikat, profil GitHub, pencarian proyek dengan debounce, serta formulir kontak secara dinamis menggunakan Vanilla JavaScript `fetch()` dan `async/await`.
+
+### Endpoint latihan
+
+| Method | Endpoint | Fungsi |
+| --- | --- | --- |
+| `GET` | `/api/skills` | Daftar keahlian |
+| `GET` | `/api/projects` | Daftar proyek |
+| `GET` | `/api/certificates` | Daftar sertifikat |
+| `POST` | `/api/portfolio/messages` | Kirim pesan kontak |
+
+### Menjalankan latihan
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve
+```
+
+Buka `http://127.0.0.1:8000/`. Pastikan MySQL aktif sebelum menjalankan migration dan seeder.
+
+### Bukti pengujian
+
+Tambahkan tiga tangkapan layar berikut ke folder `docs/screenshots/` dan tampilkan di README:
+
+1. Skeleton loading saat throttling network.
+2. Pesan validasi HTTP 422 beserta tab Network.
+3. Toast sukses HTTP 201 setelah pesan dikirim.
+4. Bukti respons viewport 375px tanpa scroll horizontal.
+
+## Latihan 7 - Panel Admin CRUD Sanctum
+
+Panel login tersedia di `/admin/login` dan dashboard CRUD tersedia di `/admin/dashboard`.
+
+Akun bawaan:
+
+- Email: `admin@demo.com`
+- Password: `password123`
+
+```bash
+php artisan migrate
+php artisan db:seed
+php artisan serve
+```
+
+Endpoint yang dilindungi bearer token:
+
+| Method | Endpoint | Fungsi |
+| --- | --- | --- |
+| `POST` | `/api/login` | Login dan terbitkan token Sanctum |
+| `POST` | `/api/logout` | Cabut token aktif |
+| `GET` | `/api/me` | Ambil profil pengguna login |
+| `GET` | `/api/admin/projects` | Ambil seluruh proyek |
+| `POST` | `/api/admin/projects` | Tambah proyek |
+| `GET` | `/api/admin/projects/{id}` | Ambil detail proyek |
+| `PUT` | `/api/admin/projects/{id}` | Perbarui proyek |
+| `DELETE` | `/api/admin/projects/{id}` | Hapus proyek |

@@ -11,6 +11,10 @@ class Project extends Model
 
     protected $guarded = ['id'];
 
+    protected $casts = [
+        'is_featured' => 'boolean',
+    ];
+
     public function skills()
     {
         return $this->belongsToMany(Skill::class, 'project_skill');

@@ -87,6 +87,11 @@
                         ✓ {{ session('status') }}
                     </div>
                 @endif
+                @if (session('error'))
+                    <div role="alert" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                        {{ session('error') }}
+                    </div>
+                @endif
 
                 <form id="contact-form" method="POST" action="{{ route('contact.send') }}" class="space-y-4" novalidate>
                     @csrf

@@ -8,66 +8,73 @@ use App\Models\Experience;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Models\Skill;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class PortfolioController extends Controller
 {
-    protected function success(string $message, mixed $data, int $status = 200): array
+    protected function success(string $message, mixed $data, int $status = 200): JsonResponse
     {
-        return [
+        return response()->json([
             'status' => 'success',
             'message' => $message,
             'data' => $data,
-        ];
+        ], $status);
     }
 
-    protected function error(string $message, int $status = 404): array
+    protected function error(string $message, int $status = 404): JsonResponse
     {
-        return [
+        return response()->json([
             'status' => 'error',
             'message' => $message,
             'data' => null,
-        ];
+        ], $status);
     }
 
     /**
      * Mengambil data profil publik utama.
      */
-    public function profile(): array
+    public function profile(): JsonResponse
     {
-        $fallback = config('portfolio', []);
-        $profile = Profile::first();
+        $profile = Profile::query()->first();
 
-        $payload = [
-            'id' => $profile ? ($profile->id ?? 1) : 1,
-            'name' => $profile ? ($profile->full_name ?? $profile->name ?? $fallback['name'] ?? 'Perdi') : ($fallback['name'] ?? 'Perdi'),
-            'title' => $profile ? ($profile->headline ?? $fallback['role'] ?? 'Full-Stack Web Developer') : ($fallback['role'] ?? 'Full-Stack Web Developer'),
-            'email' => $profile ? ($profile->email ?? $fallback['email'] ?? 'perdi24312212@gmail.com') : ($fallback['email'] ?? 'perdi24312212@gmail.com'),
-            'phone' => $profile ? ($profile->phone ?? $fallback['phone'] ?? '085319147609') : ($fallback['phone'] ?? '085319147609'),
-            'bio' => $profile ? ($profile->bio ?? $fallback['short_bio'] ?? '') : ($fallback['short_bio'] ?? ''),
-            'avatar_url' => $profile ? ($profile->photo_url ?? $fallback['photo'] ?? '/images/foto.jpg') : ($fallback['photo'] ?? '/images/foto.jpg'),
-            'github_url' => $profile ? ($profile->github_url ?? 'https://github.com/perdi24312212') : 'https://github.com/perdi24312212',
-            'linkedin_url' => $profile ? ($profile->linkedin_url ?? 'https://linkedin.com/in/perdi-informatika') : 'https://linkedin.com/in/perdi-informatika',
-            'website_url' => $profile ? ($profile->website_url ?? '#') : '#',
-        ];
+        if (! $profile) {
+            return $this->error('Profile not found.');
+        }
 
-        return $this->success('Profile retrieved successfully.', $payload);
+        return $this->success('Profile retrieved successfully.', [
+            'id' => $profile->id,
+            'name' => $profile->full_name,
+            'title' => $profile->headline,
+            'email' => $profile->email,
+            'phone' => $profile->phone,
+            'bio' => $profile->bio,
+            'avatar_url' => $profile->photo_url,
+            'location' => $profile->location,
+            'github_url' => $profile->github_url,
+            'linkedin_url' => $profile->linkedin_url,
+            'instagram_url' => $profile->instagram_url,
+        ]);
     }
 
     /**
      * Mengambil daftar skill yang sudah diurutkan.
      */
-    public function skills(): array
+    public function skills(): JsonResponse
     {
-        $skills = Skill::query()->orderBy('category')->orderBy('name')->get();
-
-        $payload = array_map(function ($skill) {
-            return [
-                'id' => $skill['id'] ?? 0,
-                'name' => $skill['name'] ?? '',
-                'category' => $skill['category'] ?? '',
-                'icon_class' => $skill['icon'] ?? '',
-            ];
-        }, $skills);
+        $payload = Skill::query()
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Skill $skill) => [
+                'id' => $skill->id,
+                'name' => $skill->name,
+                'category' => $skill->category,
+                'level' => $skill->level,
+                'icon_class' => $skill->icon,
+            ])
+            ->all();
 
         return $this->success('Skills retrieved successfully.', [
             'total' => count($payload),
@@ -78,39 +85,28 @@ class PortfolioController extends Controller
     /**
      * Mengambil daftar project dengan relasi skill.
      */
-    public function projects(): array
+    public function projects(): JsonResponse
     {
-        $projects = config('portfolio.projects', []);
-        $skillMap = [
-            'Laravel' => ['id' => 1, 'name' => 'Laravel', 'category' => 'Backend'],
-            'PHP OOP' => ['id' => 2, 'name' => 'PHP OOP', 'category' => 'Backend'],
-            'MySQL' => ['id' => 3, 'name' => 'MySQL', 'category' => 'Database'],
-            'Tailwind CSS' => ['id' => 4, 'name' => 'Tailwind CSS', 'category' => 'Frontend'],
-            'JavaScript' => ['id' => 5, 'name' => 'JavaScript', 'category' => 'Frontend'],
-            'Blade' => ['id' => 6, 'name' => 'Blade', 'category' => 'Frontend'],
-            'GitHub' => ['id' => 7, 'name' => 'GitHub', 'category' => 'Tools'],
-        ];
-
-        $payload = array_map(function ($project) use ($skillMap) {
-            $tags = $project['tags'] ?? [];
-            $skills = array_values(array_filter(array_map(function ($tag) use ($skillMap) {
-                return $skillMap[$tag] ?? null;
-            }, $tags)));
-
-            $slug = $project['slug'] ?? strtolower(preg_replace('/[^a-z0-9]+/i', '-', $project['title'] ?? 'project'));
-
-            return [
-                'id' => $project['id'] ?? 0,
-                'title' => $project['title'] ?? '',
-                'slug' => trim($slug, '-'),
-                'description' => $project['description'] ?? '',
-                'thumbnail_url' => $project['thumbnail_url'] ?? '',
-                'demo_url' => $project['demo'] ?? '#',
-                'repo_url' => $project['repo'] ?? '#',
-                'is_featured' => $project['featured'] ?? false,
-                'skills' => $skills,
-            ];
-        }, $projects);
+        $payload = Project::query()
+            ->with('skills')
+            ->get()
+            ->map(fn (Project $project) => [
+                'id' => $project->id,
+                'title' => $project->title,
+                'slug' => $project->slug,
+                'summary' => $project->summary,
+                'description' => $project->description,
+                'thumbnail_url' => $project->thumbnail_url,
+                'demo_url' => $project->demo_url,
+                'repo_url' => $project->github_url,
+                'is_featured' => $project->is_featured,
+                'skills' => $project->skills->map(fn (Skill $skill) => [
+                    'id' => $skill->id,
+                    'name' => $skill->name,
+                    'category' => $skill->category,
+                ])->all(),
+            ])
+            ->all();
 
         return $this->success('Projects retrieved successfully.', [
             'total' => count($payload),
@@ -121,72 +117,55 @@ class PortfolioController extends Controller
     /**
      * Mengambil detail satu project berdasarkan slug.
      */
-    public function projectDetail(string $slug): array
+    public function projectDetail(string $slug): JsonResponse
     {
-        $projects = config('portfolio.projects', []);
-        $project = null;
-
-        foreach ($projects as $item) {
-            $currentSlug = $item['slug'] ?? strtolower(preg_replace('/[^a-z0-9]+/i', '-', $item['title'] ?? 'project'));
-            $currentSlug = trim($currentSlug, '-');
-
-            if ($currentSlug === $slug) {
-                $project = $item;
-                break;
-            }
-        }
-
-        if (! $project) {
+        try {
+            $project = Project::query()
+                ->with('skills')
+                ->where('slug', $slug)
+                ->firstOrFail();
+        } catch (ModelNotFoundException) {
             return $this->error('Project not found.', 404);
         }
 
-        $skillMap = [
-            'Laravel' => ['id' => 1, 'name' => 'Laravel', 'category' => 'Backend'],
-            'PHP OOP' => ['id' => 2, 'name' => 'PHP OOP', 'category' => 'Backend'],
-            'MySQL' => ['id' => 3, 'name' => 'MySQL', 'category' => 'Database'],
-            'Tailwind CSS' => ['id' => 4, 'name' => 'Tailwind CSS', 'category' => 'Frontend'],
-            'JavaScript' => ['id' => 5, 'name' => 'JavaScript', 'category' => 'Frontend'],
-            'Blade' => ['id' => 6, 'name' => 'Blade', 'category' => 'Frontend'],
-            'GitHub' => ['id' => 7, 'name' => 'GitHub', 'category' => 'Tools'],
-        ];
-
-        $projectTags = $project['tags'] ?? [];
-        $projectSkills = array_values(array_filter(array_map(function ($tag) use ($skillMap) {
-            return $skillMap[$tag] ?? null;
-        }, $projectTags)));
-
         return $this->success('Project detail retrieved successfully.', [
-            'id' => $project['id'] ?? 0,
-            'title' => $project['title'] ?? '',
-            'slug' => $slug,
-            'description' => $project['description'] ?? '',
-            'thumbnail_url' => $project['thumbnail_url'] ?? '',
-            'demo_url' => $project['demo'] ?? '#',
-            'repo_url' => $project['repo'] ?? '#',
-            'is_featured' => $project['featured'] ?? false,
-            'skills' => $projectSkills,
+            'id' => $project->id,
+            'title' => $project->title,
+            'slug' => $project->slug,
+            'summary' => $project->summary,
+            'description' => $project->description,
+            'thumbnail_url' => $project->thumbnail_url,
+            'demo_url' => $project->demo_url,
+            'repo_url' => $project->github_url,
+            'is_featured' => $project->is_featured,
+            'skills' => $project->skills->map(fn (Skill $skill) => [
+                'id' => $skill->id,
+                'name' => $skill->name,
+                'category' => $skill->category,
+            ])->all(),
         ]);
     }
 
     /**
      * Mengambil daftar pengalaman kerja dan pendidikan.
      */
-    public function experiences(): array
+    public function experiences(): JsonResponse
     {
-        $experiences = Experience::query()->orderByRaw('is_current DESC, start_date DESC')->get();
-
-        $payload = array_map(function ($experience) {
-            return [
-                'id' => $experience['id'] ?? 0,
-                'title' => $experience['title'] ?? '',
-                'organization' => $experience['company'] ?? $experience['organization'] ?? '',
-                'type' => $experience['type'] ?? '',
-                'start_date' => $experience['period'] ?? '',
-                'end_date' => $experience['end_date'] ?? null,
-                'is_current' => (bool) ($experience['is_current'] ?? false),
-                'description' => $experience['description'] ?? '',
-            ];
-        }, $experiences);
+        $payload = Experience::query()
+            ->orderByDesc('is_current')
+            ->orderByDesc('start_date')
+            ->get()
+            ->map(fn (Experience $experience) => [
+                'id' => $experience->id,
+                'title' => $experience->title,
+                'organization' => $experience->organization,
+                'type' => $experience->type,
+                'start_date' => $experience->start_date,
+                'end_date' => $experience->end_date,
+                'is_current' => $experience->is_current,
+                'description' => $experience->description,
+            ])
+            ->all();
 
         return $this->success('Experiences retrieved successfully.', [
             'total' => count($payload),
@@ -197,24 +176,107 @@ class PortfolioController extends Controller
     /**
      * Mengambil daftar sertifikat yang telah diterbitkan.
      */
-    public function certificates(): array
+    public function certificates(): JsonResponse
     {
-        $certificates = Certificate::query()->orderBy('issued_date', 'desc')->get();
-
-        $payload = array_map(function ($certificate) {
-            return [
-                'id' => $certificate['id'] ?? 0,
-                'title' => $certificate['title'] ?? '',
-                'issuer' => $certificate['issuer'] ?? '',
-                'issued_date' => $certificate['issued_date'] ?? '',
-                'credential_url' => $certificate['credential_url'] ?? '#',
-                'description' => $certificate['description'] ?? '',
-            ];
-        }, $certificates);
+        $payload = Certificate::query()
+            ->orderByDesc('issued_date')
+            ->get()
+            ->map(fn (Certificate $certificate) => [
+                'id' => $certificate->id,
+                'title' => $certificate->title,
+                'issuer' => $certificate->issuer,
+                'issued_date' => $certificate->issued_date,
+                'credential_url' => $certificate->credential_url,
+                'description' => $certificate->description,
+            ])
+            ->all();
 
         return $this->success('Certificates retrieved successfully.', [
             'total' => count($payload),
             'items' => $payload,
         ]);
+    }
+
+    public function skillsForFrontend(): JsonResponse
+    {
+        try {
+            $skills = Skill::query()->orderBy('category')->orderBy('name')->get();
+        } catch (QueryException) {
+            $skills = collect();
+        }
+
+        if ($skills->isNotEmpty()) {
+            $payload = $skills->map(fn ($skill) => [
+                'nama_skill' => $skill->name,
+                'tingkat_keahlian' => $skill->level,
+            ])->values()->all();
+        } else {
+            $payload = [];
+            foreach (config('portfolio.skills', []) as $category => $items) {
+                foreach ($items as $skill) {
+                    $payload[] = [
+                        'nama_skill' => $skill['name'],
+                        'tingkat_keahlian' => $skill['level'] >= 88 ? 'Advanced' : 'Intermediate',
+                    ];
+                }
+            }
+        }
+
+        return response()->json(['data' => $payload]);
+    }
+
+    public function projectsForFrontend(): JsonResponse
+    {
+        try {
+            $projects = Project::with('skills')->orderByDesc('is_featured')->latest()->get();
+        } catch (QueryException) {
+            $projects = collect();
+        }
+
+        if ($projects->isNotEmpty()) {
+            $payload = $projects->map(fn ($project) => [
+                'judul_proyek' => $project->judul_proyek ?: $project->title,
+                'deskripsi' => $project->deskripsi ?: $project->description,
+                'kategori' => $project->kategori ?: ($project->is_featured ? 'Unggulan' : 'Proyek'),
+                'teknologi' => $project->teknologi
+                    ? (json_decode((string) $project->teknologi, true) ?: array_map('trim', explode(',', (string) $project->teknologi)))
+                    : $project->skills->pluck('name')->values()->all(),
+                'gambar' => $project->gambar ?: $project->thumbnail_url,
+                'link_demo' => $project->link_demo ?: $project->demo_url,
+                'link_github' => $project->link_github ?: $project->github_url,
+            ])->values()->all();
+        } else {
+            $payload = array_map(fn ($project) => [
+                'judul_proyek' => $project['title'] ?? '',
+                'deskripsi' => $project['description'] ?? '',
+                'kategori' => $project['category'] ?? 'Proyek',
+                'teknologi' => $project['tags'] ?? [],
+                'gambar' => $project['thumbnail_url'] ?? null,
+                'link_demo' => ($project['demo'] ?? '#') === '#' ? null : $project['demo'],
+                'link_github' => ($project['repo'] ?? '#') === '#' ? null : $project['repo'],
+            ], config('portfolio.projects', []));
+        }
+
+        return response()->json(['data' => $payload]);
+    }
+
+    public function certificatesForFrontend(): JsonResponse
+    {
+        try {
+            $certificates = Certificate::query()->orderByDesc('issued_date')->get();
+        } catch (QueryException) {
+            $certificates = collect();
+        }
+
+        $payload = $certificates->isEmpty()
+            ? []
+            : $certificates->map(fn ($certificate) => [
+                'nama_sertifikat' => $certificate->title,
+                'penerbit' => $certificate->issuer,
+                'tahun' => substr((string) $certificate->issued_date, 0, 4),
+                'link_kredensial' => $certificate->credential_url,
+            ])->values()->all();
+
+        return response()->json(['data' => $payload]);
     }
 }

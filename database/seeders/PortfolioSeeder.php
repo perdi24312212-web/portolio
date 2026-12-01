@@ -99,6 +99,14 @@ class PortfolioSeeder extends Seeder
             'credential_url' => 'https://www.dicoding.com/certificates/',
             'description' => 'Sertifikat dasar pemrograman web untuk pengembangan frontend dan logika dasar web.',
         ]);
+
+        Certificate::create([
+            'title' => 'Dasar-Dasar Pemrograman Laravel',
+            'issuer' => 'Program Pelatihan Web',
+            'issued_date' => '2024-08-20',
+            'credential_url' => 'https://github.com/perdi24312212',
+            'description' => 'Sertifikat latihan pengembangan aplikasi web menggunakan Laravel dan MVC.',
+        ]);
     }
 }
 

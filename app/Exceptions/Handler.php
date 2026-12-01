@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
 
@@ -44,5 +45,18 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             //
         });
+    }
+
+    public function render($request, Throwable $e)
+    {
+        if ($request->is('api/*') && $e instanceof QueryException) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Database unavailable. Check the connection and migrations.',
+                'data' => null,
+            ], 503);
+        }
+
+        return parent::render($request, $e);
     }
 }

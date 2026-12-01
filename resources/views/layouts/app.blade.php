@@ -11,12 +11,14 @@
     <meta name="keywords" content="Perdi, Web Developer, PHP, Laravel, MySQL, Portfolio">
     <title>{{ $p['name'] }} — {{ $p['role'] }}</title>
     <meta name="description" content="{{ $p['tagline'] }}">
+    <link rel="canonical" href="{{ url()->current() }}">
 
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Perdi Portfolio">
     <meta property="og:title" content="{{ $p['name'] }} — {{ $p['role'] }}">
     <meta property="og:description" content="{{ $p['tagline'] }}">
     <meta property="og:image" content="{{ asset('images/foto.jpg') }}">
+    <meta property="og:url" content="{{ url()->current() }}">
     <meta property="og:image:alt" content="Perdi portfolio profile image">
 
     <meta name="twitter:card" content="summary_large_image">
